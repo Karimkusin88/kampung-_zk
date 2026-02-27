@@ -1,0 +1,6 @@
+[package]
+name = "kampung_zk"
+type = "bin"
+authors = [""]
+
+[dependencies]
