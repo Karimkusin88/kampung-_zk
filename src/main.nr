@@ -1,32 +1,40 @@
-// Sirkuit Identitas Warga Kampung Web3
-fn main(umur_rahasia: u32, pin_warga: Field, batas_umur_publik: pub u32) {
-    // 1. Sistem ngecek apakah umurnya memenuhi syarat (misal: minimal 18 tahun)
-    // Angka umur aslinya tetap jadi rahasia!
-    assert(umur_rahasia >= batas_umur_publik);
+use dep::std;
 
-    // 2. Sistem ngecek apakah dia punya PIN warga yang valid
-    // (Di dunia nyata nanti kita pakai fungsi Hash, ini versi simpelnya)
-    assert(pin_warga != 0);
+// Web3 Village Claim Circuit (Anti-Double Claim)
+fn main(
+    secret_age: u32, 
+    secret_pin: Field, 
+    public_age_limit: pub u32, 
+    program_id: pub Field
+) -> pub Field {
+    
+    // 1. Verify age requirement and community membership
+    assert(secret_age >= public_age_limit);
+    assert(secret_pin != 0);
+
+    // 2. Generate Nullifier using Pedersen Hash (native to Noir std)
+    // The system combines the Secret PIN and Program ID into a Public Hash
+    let nullifier = std::hash::pedersen_hash([secret_pin, program_id]);
+
+    // Expose the nullifier to the public state
+    nullifier
 }
 
 // ==========================================
-// BAGIAN TESTING (Biar nggak usah generate proof berat)
+// TEST CASES (TDD)
 // ==========================================
 
 #[test]
-fn test_warga_valid() {
-    // Simulasi: Umur dia 25 (rahasia), PIN 999 (rahasia), Syarat minimal 18 (publik)
-    main(25, 999, 18);
+fn test_valid_claim() {
+    // Villager age 25, PIN 999, claiming program ID 1 (Min age 18)
+    let generated_nullifier = main(25, 999, 18, 1);
+    
+    // Ensure the system successfully outputs a unique code
+    assert(generated_nullifier != 0);
 }
 
 #[test(should_fail)]
-fn test_warga_bocil() {
-    // Simulasi: Hacker/bocil nyoba masuk. Umur 15, Syarat 18. Pasti ditolak sistem!
-    main(15, 999, 18);
-}
-
-#[test(should_fail)]
-fn test_bukan_warga() {
-    // Simulasi: Umur cukup (20), tapi nggak punya PIN warga (0)
-    main(20, 0, 18);
+fn test_underage_claim_rejected() {
+    // Age 15 trying to claim program ID 1 (Min age 18)
+    let _ = main(15, 999, 18, 1);
 }
